@@ -1,6 +1,7 @@
 """Settings, all read from environment variables."""
 import os
 from dataclasses import dataclass, field
+from datetime import date
 
 
 @dataclass(frozen=True)
@@ -12,6 +13,11 @@ class ApiKey:
 
 def database_url() -> str:
     return os.environ["DATABASE_URL"]
+
+
+def as_of() -> date:
+    """The business date. A contact logged after it cannot be real, so it never wins a merge."""
+    return date.fromisoformat(os.environ.get("AS_OF_DATE", "2026-12-17"))
 
 
 def api_keys() -> list[ApiKey]:

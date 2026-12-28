@@ -2,15 +2,18 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app import config, db, logs
+from app.routes import router
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logs.configure()
     app.state.api_keys = config.api_keys()
+    app.state.as_of = config.as_of()
     app.state.pool = db.open_pool(config.database_url())
     db.migrate(app.state.pool, {key.tenant_id for key in app.state.api_keys})
     yield
@@ -19,6 +22,15 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Member ingest-and-merge service", lifespan=lifespan)
 logs.install(app)
+app.include_router(router)
+
+
+@app.exception_handler(RequestValidationError)
+def invalid_request(request: Request, error: RequestValidationError):
+    """FastAPI's default reply quotes the rejected input, which may be member data."""
+    return JSONResponse(
+        {"detail": [{"where": list(e["loc"]), "problem": e["msg"]} for e in error.errors()]}, 422
+    )
 
 
 @app.get("/health", tags=["operations"])
