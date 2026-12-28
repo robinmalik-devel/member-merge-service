@@ -15,6 +15,7 @@ async def lifespan(app: FastAPI):
     app.state.api_keys = config.api_keys()
     app.state.as_of = config.as_of()
     app.state.status_tenant = config.status_tenant()
+    app.state.spanish_speakers = config.spanish_speakers()
     app.state.pool = db.open_pool(config.database_url())
     db.migrate(app.state.pool, {key.tenant_id for key in app.state.api_keys})
     yield

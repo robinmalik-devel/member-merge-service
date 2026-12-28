@@ -12,7 +12,8 @@ def person(member_id="T-1", **changes):
     return {
         "member_ids": [member_id], "open_gaps": ["GSD"], "risk_score": 2.0, "opted_out": False,
         "enrollment_status": "active", "phone": "5555550101", "last_contact_outcome": "voicemail",
-        "last_contact_at": datetime(2026, 11, 1, tzinfo=timezone.utc), **changes,
+        "last_contact_at": datetime(2026, 11, 1, tzinfo=timezone.utc), "care_manager": "Tester A.",
+        "preferred_language": "en", **changes,
     }
 
 

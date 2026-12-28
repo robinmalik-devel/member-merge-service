@@ -153,6 +153,44 @@ def worklist(
     }
 
 
+@router.get("/today-20", tags=["members"])
+def today_20(
+    request: Request,
+    care_manager: str | None = Query(None, max_length=100, description="Leave out to get every care manager's list"),
+    as_of: date | None = Query(None, description="Rank as if it were this date. Uses today's records, not past ones."),
+    tenant_id: str = Depends(reader),
+    conn=Depends(connection),
+):
+    """The 20 people each care manager should call today, ranked, with the measure-year deadline boost.
+
+    The boost is the same for everyone, so it raises scores but does not change the order.
+    """
+    day = as_of or request.app.state.as_of
+    speakers = request.app.state.spanish_speakers.get(tenant_id, set())
+    # Everyone is needed even for one list, because Spanish speakers can move between lists.
+    lists = outreach.today(people.everyone(conn, tenant_id), day, speakers)
+    if care_manager is not None:
+        name = normalize.text(care_manager)
+        if name not in lists:
+            people_of(conn, tenant_id, care_manager)  # raises the usual "no such care manager" error
+        lists = {name: lists[name]}
+    return {
+        "as_of": day,
+        "days_left_in_measure_year": outreach.days_left(day),
+        "deadline_boost": outreach.boost(day),
+        "rule": outreach.PRIORITY_RULE,
+        "spanish_routing": bool(speakers),
+        "lists": [
+            {"care_manager": name, "members": [
+                {"rank": rank, "why": outreach.explain(p, day), "base_score": round(p["base_score"], 2),
+                 "score": round(p["score"], 2), "needs_spanish_caller": p["needs_spanish_caller"], **view(p, day)}
+                for rank, p in enumerate(found, start=1)
+            ]}
+            for name, found in sorted(lists.items(), key=lambda item: (item[0] is None, item[0] or ""))
+        ],
+    }
+
+
 # ---------- operations ----------
 
 @router.get("/status", tags=["operations"])

@@ -53,14 +53,28 @@ python -m pytest -q
 | `POST /v1/members/lookup` | One person, by any of their source IDs |
 | `GET /v1/members?care_manager=` | Everyone assigned, with reasons they cannot be called |
 | `GET /v1/worklist?care_manager=` | Callable people, most urgent first |
+| `GET /v1/today-20` | Up to 20 people to call today per care manager, with the deadline boost. Optional `care_manager` and `as_of` |
 | `GET /v1/status`, `/v1/metrics`, `/v1/audit/merges`, `/v1/dead-letters` | Operations |
 | `GET /`, `/health`, `/ready` | Status page and probes |
+
+## Today's 20 and the deadline boost
+
+`GET /v1/today-20` returns up to 20 callable people for each care manager, or for one with `care_manager`.
+
+- **Score:** open gaps x 10 + risk score. This gives exactly the same order as the worklist.
+- **Boost:** the score is multiplied by 1.5 when fewer than 30 days remain in the measure year. Exactly 30 days left is not boosted.
+- **The boost does not change the order.** The year ends on the same day for everyone, so every score rises equally. Maya confirmed the flat boost and is asking the quality team about one that varies by gap.
+- **Nothing needed recalculating.** Scores are worked out on each request and never stored, so people loaded earlier were right as soon as this was deployed.
+- **`as_of`** ranks today's records as if it were another date. It does not bring back past records.
+- **Spanish speakers** stay with their own care manager and are marked `needs_spanish_caller`, because the export does not say who is bilingual. Once the names are known, set `SPANISH_SPEAKERS` (for example `pinecrest:Name A.;Name B.`). These people then go to the shortest list of someone who speaks Spanish, for the day only.
+- With the supplied export every list has fewer than 20 people (8 to 17), because no care manager has 20 who may be called.
+- `/v1/worklist` and the lookups are unchanged.
 
 ## Assumptions
 
 | Decision | Why | Confirm with |
 |---|---|---|
-| **Priority: most open gaps, then highest risk, then longest since contact** | The brief refers to a rule from kickoff, but I did not ask for one there, so this is my own. It is one function: `outreach.priority` | Maya |
+| **Priority: most open gaps, then highest risk, then longest since contact** | My own rule. I did not ask for one at kickoff; Maya later said there is no formal formula and this is a reasonable start. It is one function: `outreach.priority` | Care managers |
 | Ranking is in version one | I had deferred it at kickoff; the build brief requires it | Maya |
 | Match on birth year, sex and phone | My kickoff plan used full birth date or address. The export has neither | Maya |
 | Any opt-out wins, even over a newer opt-in | A wrong call is worse than a missed one | Rahul |
@@ -108,9 +122,10 @@ python -m pytest -q
 
 In the order I would add them:
 
-1. A review queue for possible duplicates, and a way for compliance to reverse an opt-out.
-2. Recording call outcomes. The source API lists `POST /v1/outcomes` but does not implement it.
-3. Pulling pages from the source API directly. Files are sent to the service today.
-4. Row-level security in Postgres, as a second barrier between tenants.
-5. Key rotation, rate limiting and an access log of who looked up which member.
-6. Kubernetes manifest. The container already has the health and readiness endpoints it would need.
+1. Before real use: a business date that follows the clock. `AS_OF_DATE` is fixed to match the synthetic data, so the boost will not switch off by itself on 1 January.
+2. A review queue for possible duplicates, and a way for compliance to reverse an opt-out.
+3. Recording call outcomes. The source API lists `POST /v1/outcomes` but does not implement it.
+4. Pulling pages from the source API directly. Files are sent to the service today.
+5. Row-level security in Postgres, as a second barrier between tenants.
+6. Key rotation, rate limiting and an access log of who looked up which member.
+7. Kubernetes manifest. The container already has the health and readiness endpoints it would need.

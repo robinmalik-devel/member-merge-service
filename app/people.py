@@ -36,6 +36,11 @@ def by_care_manager(conn: Connection, tenant_id: str, care_manager: str) -> list
     return _with_claims(conn, tenant_id, rows)
 
 
+def everyone(conn: Connection, tenant_id: str) -> list[dict]:
+    rows = conn.execute(f"SELECT {COLUMNS} FROM golden_members g WHERE g.tenant_id = %s", (tenant_id,)).fetchall()
+    return _with_claims(conn, tenant_id, rows)
+
+
 def care_managers(conn: Connection, tenant_id: str) -> list[str]:
     rows = conn.execute(
         "SELECT DISTINCT care_manager FROM golden_members WHERE tenant_id = %s AND care_manager IS NOT NULL ORDER BY 1",

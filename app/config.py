@@ -3,6 +3,8 @@ import os
 from dataclasses import dataclass, field
 from datetime import date
 
+from app import normalize
+
 
 @dataclass(frozen=True)
 class ApiKey:
@@ -23,6 +25,18 @@ def as_of() -> date:
 def status_tenant() -> str:
     """The one tenant whose counts appear on the public status page."""
     return os.environ.get("STATUS_TENANT", "pinecrest")
+
+
+def spanish_speakers() -> dict[str, set[str]]:
+    """Care managers who speak Spanish, per tenant. The export does not say who they are.
+
+    SPANISH_SPEAKERS looks like: pinecrest:Name A.;Name B.,othertenant:Name C.
+    """
+    speakers = {}
+    for entry in filter(None, os.environ.get("SPANISH_SPEAKERS", "").split(",")):
+        tenant_id, _, names = entry.partition(":")
+        speakers[tenant_id.strip()] = {n for n in map(normalize.text, names.split(";")) if n}
+    return speakers
 
 
 def api_keys() -> list[ApiKey]:
