@@ -42,7 +42,7 @@ def conn(client):
 def clean(client):
     """Empties every table except tenants."""
     with client.app.state.pool.connection() as connection:
-        connection.execute("TRUNCATE ingest_runs, member_versions, claims, dead_letters")
+        connection.execute("TRUNCATE ingest_runs, member_versions, claims, dead_letters, golden_members, member_links, merge_events")
     return client
 
 

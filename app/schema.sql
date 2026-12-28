@@ -57,3 +57,49 @@ CREATE TABLE IF NOT EXISTS dead_letters (
     created_at   timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (tenant_id, kind, payload_hash)
 );
+
+-- One row per real person. Always recalculated from member_versions, never edited by hand.
+CREATE TABLE IF NOT EXISTS golden_members (
+    tenant_id            text NOT NULL REFERENCES tenants,
+    golden_id            uuid NOT NULL,
+    first_name           text NOT NULL,
+    last_name            text NOT NULL,
+    birth_year           int NOT NULL,
+    sex                  text,
+    preferred_language   text,
+    phone                text,
+    care_manager         text,
+    risk_score           double precision,
+    open_gaps            text[] NOT NULL,
+    last_contact_at      timestamptz,
+    last_contact_outcome text,
+    opted_out            boolean NOT NULL,
+    enrollment_status    text NOT NULL,
+    member_ids           text[] NOT NULL,
+    flags                text[] NOT NULL,
+    possible_duplicates  uuid[] NOT NULL,
+    sources              jsonb NOT NULL,  -- which source record each value came from
+    updated_at           timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, golden_id)
+);
+CREATE INDEX IF NOT EXISTS golden_by_care_manager ON golden_members (tenant_id, care_manager);
+
+-- Which person each source record belongs to.
+CREATE TABLE IF NOT EXISTS member_links (
+    tenant_id text NOT NULL,
+    member_id text NOT NULL,
+    golden_id uuid NOT NULL,
+    PRIMARY KEY (tenant_id, member_id),
+    FOREIGN KEY (tenant_id, golden_id) REFERENCES golden_members ON DELETE CASCADE
+);
+
+-- Audit trail: when source records were joined into one person, or separated again.
+CREATE TABLE IF NOT EXISTS merge_events (
+    event_id   bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id  text NOT NULL REFERENCES tenants,
+    action     text NOT NULL CHECK (action IN ('merged', 'separated')),
+    member_ids text[] NOT NULL,
+    rule       text NOT NULL,
+    run_id     uuid NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);

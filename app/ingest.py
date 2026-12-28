@@ -10,7 +10,7 @@ from datetime import date, datetime, timezone
 
 from psycopg import Connection
 
-from app import normalize
+from app import golden, normalize
 from app.logs import log
 
 
@@ -98,6 +98,7 @@ def members(conn: Connection, tenant_id: str, body: dict, *, as_of: date) -> dic
         _dead_letter(conn, tenant_id, "members", run_id, rejected)
         new = sum(r["inserted"] for r in rows)
         run = _finish(conn, tenant_id, "members", body, run_id, started, new, len(rejected))
+        run.update(golden.rebuild(conn, tenant_id, run_id, as_of))
     log.info("ingest finished", extra={"tenant_id": tenant_id, **run})
     return run
 
