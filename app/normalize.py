@@ -5,6 +5,7 @@ and flagged. Reasons and flags never contain the value itself, so they are safe 
 """
 import math
 import re
+import unicodedata
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 
@@ -37,7 +38,10 @@ class Member:
 
 
 def text(value) -> str | None:
-    return " ".join(value.split()) or None if isinstance(value, str) else None
+    """Tidies spaces and gives accented letters one standard form, so "Engström" always matches."""
+    if not isinstance(value, str):
+        return None
+    return " ".join(unicodedata.normalize("NFC", value).split()) or None
 
 
 def required(raw: dict, name: str) -> str:
