@@ -3,11 +3,15 @@ from datetime import date
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
-from app import ingest, normalize, outreach, people
+from app import ingest, normalize, outreach, people, status
 from app.auth import reader, writer
 
+
+
+public = APIRouter()
 
 
 def no_store(response: Response):
@@ -147,3 +151,36 @@ def worklist(
             for rank, p in enumerate(ordered[:limit], start=1)
         ],
     }
+
+
+# ---------- operations ----------
+
+@router.get("/status", tags=["operations"])
+def tenant_status(tenant_id: str = Depends(reader), conn=Depends(connection)):
+    """Ingest counts, data flags and recent runs for the caller's tenant."""
+    return status.summary(conn, tenant_id)
+
+
+@router.get("/metrics", tags=["operations"], response_class=PlainTextResponse)
+def metrics(tenant_id: str = Depends(reader), conn=Depends(connection)):
+    """The same counts for Prometheus."""
+    return status.metrics(conn, tenant_id)
+
+
+@router.get("/audit/merges", tags=["operations"])
+def merge_audit(limit: int = Query(50, ge=1, le=200), tenant_id: str = Depends(reader), conn=Depends(connection)):
+    """When source records were joined into one person or separated again, newest first."""
+    return status.merges(conn, tenant_id, limit)
+
+
+@router.get("/dead-letters", tags=["operations"])
+def dead_letters(limit: int = Query(50, ge=1, le=200), tenant_id: str = Depends(writer), conn=Depends(connection)):
+    """Rejected records with the reason. Needs a write key, because it shows the raw records."""
+    return status.dead_letters(conn, tenant_id, limit)
+
+
+@public.get("/", include_in_schema=False, response_class=HTMLResponse)
+def status_page(request: Request, conn=Depends(connection)):
+    """Public page for one configured tenant. Counts only."""
+    tenant_id = request.app.state.status_tenant
+    return status.page(tenant_id, status.summary(conn, tenant_id))

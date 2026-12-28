@@ -6,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app import config, db, logs
-from app.routes import router
+from app.routes import public, router
 
 
 @asynccontextmanager
@@ -14,6 +14,7 @@ async def lifespan(app: FastAPI):
     logs.configure()
     app.state.api_keys = config.api_keys()
     app.state.as_of = config.as_of()
+    app.state.status_tenant = config.status_tenant()
     app.state.pool = db.open_pool(config.database_url())
     db.migrate(app.state.pool, {key.tenant_id for key in app.state.api_keys})
     yield
@@ -22,6 +23,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Member ingest-and-merge service", lifespan=lifespan)
 logs.install(app)
+app.include_router(public)
 app.include_router(router)
 
 

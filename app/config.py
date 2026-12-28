@@ -20,6 +20,11 @@ def as_of() -> date:
     return date.fromisoformat(os.environ.get("AS_OF_DATE", "2026-12-17"))
 
 
+def status_tenant() -> str:
+    """The one tenant whose counts appear on the public status page."""
+    return os.environ.get("STATUS_TENANT", "pinecrest")
+
+
 def api_keys() -> list[ApiKey]:
     """API_KEYS looks like: pinecrest:write:<secret>,pinecrest:read:<secret>"""
     keys = []
